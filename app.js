@@ -211,6 +211,7 @@ function toBase64(file){
 app.post('/api/users/register', async (req,res)=>{
   try{
     const { username, email, password } = req.body;
+
     if(!username || !email || !password) return res.status(400).json({msg:'Fill username, email and password'});
     if(await User.findOne({username})) return res.status(400).json({msg:'Username taken'});
     if(await User.findOne({email})) return res.status(400).json({msg:'Email already used'});
@@ -219,7 +220,7 @@ app.post('/api/users/register', async (req,res)=>{
     await user.save();
     const token = jwt.sign({id:user._id}, SECRET);
     res.json({ token, user:{ _id:user._id, username:user.username, email:user.email } });
-  }catch(e){ res.status(500).json({msg:'Server error'}); }
+  }catch(e){ res.status(500).json({msg:'Server error try again later'}); }
 });
 
 app.post('/api/users/login', async (req,res)=>{
@@ -231,10 +232,9 @@ app.post('/api/users/login', async (req,res)=>{
     if(!await bcrypt.compare(password, user.password)) return res.status(400).json({msg:'Wrong password'});
     const token = jwt.sign({id:user._id}, SECRET);
     res.json({ token, user:{ _id:user._id, username:user.username, email:user.email } });
-  }catch(e){ res.status(500).json({msg:'Server error', }); }
+  }catch(e){ res.status(500).json({msg:'Server error try again later', }); }
 });
 
-//res.status(500).json({msg:'Server error', });
 // FIND USER BY EMAIL - exact - MUST be before /:id
 app.get('/api/users/search', authh, async (req,res)=>{
   const email = (req.query.email || '').toLowerCase().trim();
@@ -266,13 +266,13 @@ app.get('/api/users/find', authh, async (req,res)=>{
   res.json(users);
 });
 
-// GET ALL USERS - MUST be before /:id
+
 app.get('/api/users/all', authh, async (req,res)=>{
   const users = await User.find({ _id: { $ne: req.user.id } }).select('-password').sort({username:1});
   res.json(users);
 });
 
-// MY PROFILE - MUST be before /:id
+
 app.get('/api/users/me/profile', authh, async (req,res)=>{
   const user = await User.findById(req.user.id).select('-password').populate('followers','username email avatar').populate('following','username email avatar');
   if(!user) return res.status(404).json({msg:'Not found'});
@@ -280,15 +280,12 @@ app.get('/api/users/me/profile', authh, async (req,res)=>{
   res.json({ user, posts, followersCount:user.followers.length, followingCount:user.following.length });
 });
 
-// OTHER USER PROFILE - MUST be before /:id
 app.get('/api/users/:id/profile', authh, async (req,res)=>{
   const user = await User.findById(req.params.id).select('-password').populate('followers','username email avatar').populate('following','username email avatar');
   if(!user) return res.status(404).json({msg:'Not found'});
   const posts = await Post.find({user:req.params.id}).populate('user','username email avatar').sort({createdAt:-1});
   res.json({ user, posts, followersCount:user.followers.length, followingCount:user.following.length });
 });
-
-//here
 
 // UPDATE - NO displayName
 app.put('/api/users/me', authh, async (req,res)=>{
@@ -301,6 +298,7 @@ app.put('/api/users/me', authh, async (req,res)=>{
   const user = await User.findByIdAndUpdate(req.user.id, update, {new:true}).select('-password');
   res.json({ user });
 });
+
 app.put('/api/users/update', authh, async (req,res)=>{
   const { username, email, bio, link } = req.body;
   const update = {};
@@ -312,13 +310,14 @@ app.put('/api/users/update', authh, async (req,res)=>{
   res.json({ user });
 });
 
-// AVATAR - Saved in DB as base64, uses uploadd - LEFT ALONE AS YOU SAID
+// AVATAR - Saved in DB as base64, uses uploadd 
 app.post('/api/users/avatar', authh, uploadd.single('file'), async (req,res)=>{
   if(!req.file) return res.status(400).json({msg:'No file'});
   const avatar = toBase64(req.file);
   await User.findByIdAndUpdate(req.user.id, { avatar });
   res.json({ avatar });
 });
+
 app.post('/api/users/me/avatar', authh, uploadd.single('file'), async (req,res)=>{
   if(!req.file) return res.status(400).json({msg:'No file'});
   const avatar = toBase64(req.file);
