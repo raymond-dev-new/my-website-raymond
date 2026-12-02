@@ -413,6 +413,7 @@ app.post('/api/posts', authh, uploadd.fields([{name:'file', maxCount:1}, {name:'
     if(req.files && req.files.file && req.files.file[0] && hasBannedWord(req.files.file[0].originalname)){
       return res.status(400).json({ error: 'Cover photo not allowed' });
     }
+
     if(req.files && req.files.cover && req.files.cover[0] && hasBannedWord(req.files.cover[0].originalname)){
       return res.status(400).json({ error: 'Cover photo not allowed' });
     }
@@ -420,16 +421,25 @@ app.post('/api/posts', authh, uploadd.fields([{name:'file', maxCount:1}, {name:'
       const f = req.files.file[0];
       if(f.mimetype.startsWith('image/')) {
         // FIXED ONLY - Upload image to R2 only, no base64 fallback to MongoDB. If R2 fails, stop and return error.
-        try { cover = await uploadToR2(f); } catch(e) { console.log('R2 upload failed', e.message); return res.status(500).json({ error: 'Image upload to R2 failed, try again' }); }
+        try { 
+          cover = await uploadToR2(f);
+         } catch(e) { 
+          console.log('R2 upload failed', e.message); 
+          return res.status(500).json({ error: 'Image upload to R2 failed, try again' }); 
+        }
       }
-      else { fileData = toBase64(f); fileName = f.originalname; fileType = f.mimetype; }
+      else { 
+        fileData = toBase64(f); 
+        fileName = f.originalname; 
+        fileType = f.mimetype; }
     }
     if(req.files && req.files.cover && req.files.cover[0]) {
       // FIXED ONLY - Same R2 only, no base64 fallback
       try { cover = await uploadToR2(req.files.cover[0]); } catch(e) { console.log('R2 upload failed', e.message); return res.status(500).json({ error: 'Image upload to R2 failed, try again' }); }
     }
     const post = new Post({ title, content, cover, fileData, fileName, fileType, user: req.user.id });
-    await post.save(); res.json(post);
+    await post.save(); 
+    res.json(post);
   }catch(e){ res.status(500).json({msg:'Server error'}); }
 });
 
@@ -530,7 +540,7 @@ app.delete('/api/posts/:id', authh, async (req, res) => {
   res.json({msg:'Deleted'});
 });
 
-// MY SAVED - MUST be before /:id
+// MY SAVED 
 app.get('/api/posts/saved/mine', authh, async (req,res)=>{
   const posts = await Post.find({ savedBy: req.user.id }).populate('user','username email avatar').populate('comments.user','username email').sort({createdAt:-1});
   res.json(posts);
@@ -556,7 +566,8 @@ app.post('/api/posts/:id/like', authh, async (req,res)=>{
   const uid = req.user.id;
   if(p.likes.includes(uid)) p.likes = p.likes.filter(id=> id.toString()!==uid);
   else p.likes.push(uid);
-  await p.save(); res.json(p);
+  await p.save(); 
+  res.json(p);
 });
 
 // COMMENT
@@ -564,7 +575,8 @@ app.post('/api/posts/:id/comment', authh, async (req,res)=>{
   const p = await Post.findById(req.params.id);
   if(!p) return res.status(404).json({msg:'Not found'});
   p.comments.push({ user: req.user.id, text: req.body.text });
-  await p.save(); res.json(p);
+  await p.save(); 
+  res.json(p);
 });
 
 // SAVE / UNSAVE
@@ -574,7 +586,8 @@ app.post('/api/posts/:id/save', authh, async (req,res)=>{
   const uid = req.user.id;
   if(p.savedBy.includes(uid)) p.savedBy = p.savedBy.filter(id=> id.toString()!==uid);
   else p.savedBy.push(uid);
-  await p.save(); res.json({ saved: p.savedBy.includes(uid) });
+  await p.save(); 
+  res.json({ saved: p.savedBy.includes(uid) });
 });
 
 // NOTE: DUPLICATE DELETE REMOVED - The old second app.delete('/api/posts/:id') that only did findByIdAndDelete is deleted
@@ -583,20 +596,23 @@ app.post('/api/posts/:id/save', authh, async (req,res)=>{
 // ===== PRIVATE MESSAGES =====
 // =================================================
 
-// UNREAD COUNT - MUST be before /:otherId
+
+
 app.get('/api/messages/unread/counts', authh, async (req,res)=>{ res.json({}); });
 
 // GET CHAT
 app.get('/api/messages/:otherId', authh, async (req,res)=>{
-  const me = req.user.id; const other = req.params.otherId;
-  const msgs = await Message.find({ $or:[ {from:me,to:other}, {from:other,to:me} ] }).populate('from','username email').sort({createdAt:1});
+  const me = req.user.id; 
+  const other = req.params.otherId;
+  const msgs = await Message.find({ $or:[ {from:me, to:other}, {from:other, to:me} ] }).populate('from','username email').sort({createdAt:1});
   res.json(msgs);
 });
 
 // SEND MESSAGE
 app.post('/api/messages/:otherId', authh, async (req,res)=>{
   const msg = new Message({ from: req.user.id, to: req.params.otherId, text: req.body.text });
-  await msg.save(); res.json(msg);
+  await msg.save(); 
+  res.json(msg);
 });
 
 // ============================================
@@ -607,7 +623,7 @@ app.post('/api/messages/:otherId', authh, async (req,res)=>{
 app.delete('/api/messages/:id', authh, async (req, res) => {
   try {
     const messageId = req.params.id;
-    const myId = req.user.id; // your auth middleware sets req.user
+    const myId = req.user.id; 
 
     // 1. Find the message in database
     const message = await Message.findById(messageId);
@@ -619,7 +635,7 @@ app.delete('/api/messages/:id', authh, async (req, res) => {
     // 2. Only the person who sent it can delete it
     // message.from is the sender id
     if (message.from.toString() !== myId.toString()) {
-      return res.status(403).json({ error: 'You can only delete your own message' });
+      return res.status(403).json({ error: 'You can only delete your own message'});
     }
 
     // 3. Delete that ONE message from database
@@ -646,6 +662,7 @@ const groupMessageSchema = new mongoose.Schema({
   text: { type: String, required: true },
   createdAt: { type: Date, default: Date.now }
 });
+
 const GroupMessage = mongoose.models.GroupMessage || mongoose.model('GroupMessage', groupMessageSchema);
 
 // Helper: check if logged-in user is admin
