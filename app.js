@@ -244,7 +244,7 @@ app.post('/api/users/login', async (req,res)=>{
     res.json({ token, user:{ _id:user._id, username:user.username, email:user.email } });
   }catch(e){ 
     console.error('LOGIN ERROR:', e); // THIS will show in Vercel Logs
-    res.status(500).json({msg:'Server error: ' + e.message}); 
+    res.status(500).json({msg:'Server error try again later ' }); 
   }
 });
 
