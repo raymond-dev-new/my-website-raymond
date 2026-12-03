@@ -225,6 +225,32 @@ app.post('/api/users/register', async (req,res)=>{
 
 app.post('/api/users/login', async (req,res)=>{
   try{
+    console.log('LOGIN HIT:', req.body); // check Vercel Logs
+    const { email, username, password } = req.body || {};
+    if(!password) return res.status(400).json({msg:'Password missing'});
+    if(!email && !username) return res.status(400).json({msg:'Email missing'});
+
+    const findBy = email ? { email: email.toLowerCase().trim() } : { username };
+    const user = await User.findOne(findBy);
+    if(!user) return res.status(400).json({msg:'User not found'});
+    if(!user.password) return res.status(400).json({msg:'User has no password, please register again'});
+
+    const ok = await bcrypt.compare(password, user.password);
+    if(!ok) return res.status(400).json({msg:'Wrong password'});
+
+    if(!process.env.SECRET && !SECRET) return res.status(500).json({msg:'SECRET missing in Vercel'});
+
+    const token = jwt.sign({id:user._id}, SECRET);
+    res.json({ token, user:{ _id:user._id, username:user.username, email:user.email } });
+  }catch(e){ 
+    console.error('LOGIN ERROR:', e); // THIS will show in Vercel Logs
+    res.status(500).json({msg:'Server error: ' + e.message}); 
+  }
+});
+
+
+/* app.post('/api/users/login', async (req,res)=>{
+  try{
     const { email, username, password } = req.body;
     const findBy = email ? { email: email.toLowerCase().trim() } : { username };
     const user = await User.findOne(findBy);
@@ -233,7 +259,7 @@ app.post('/api/users/login', async (req,res)=>{
     const token = jwt.sign({id:user._id}, SECRET);
     res.json({ token, user:{ _id:user._id, username:user.username, email:user.email } });
   }catch(e){ res.status(500).json({msg:'Server error try again later', }); }
-});
+}); */
 
 // FIND USER BY EMAIL - exact - MUST be before /:id
 app.get('/api/users/search', authh, async (req,res)=>{
