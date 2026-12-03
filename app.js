@@ -37,11 +37,32 @@
    app.use(express.json({ limit: '200mb' }));
    app.use(express.static(path.join(__dirname, 'frontend')))
    app.use((req, res, next) => { console.log(` ${req.method} ${req.url}`); next(); })
+
+   let cached = global.mongoose;
+if (!cached) cached = global.mongoose = { conn: null, promise: null };
+
+async function connectDB() {
+  if (cached.conn) return cached.conn;
+  if (!cached.promise) {
+    cached.promise = mongoose.connect(url, {
+      serverSelectionTimeoutMS: 5000,
+      bufferCommands: false,
+    }).then(m => m);
+  }
+  cached.conn = await cached.promise;
+  return cached.conn;
+}
+
+// Call it before every login/register route
+app.use('/api/users', async (req, res, next) => {
+  try { await connectDB(); next(); }
+  catch(e){ return res.status(500).json({msg: "DB not connected, try again"}) }
+});
    
-   mongoose.connect(url)
+ /*  mongoose.connect(url)
    .then(() => console.log("MongoDB Connected"))
    .catch(err => console.log(err));
-
+*/
    app.get('/', (req, res) => {
      res.sendFile(path.join(__dirname, 'frontend', 'dashboard.html')); 
   })
