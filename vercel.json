@@ -1,5 +1,5 @@
 {
   "version": 2,
-  "builds": [{ "src": "app.js", "use": "@vercel/node", "config": { "maxDuration": 50 } }],
+  "builds": [{ "src": "app.js", "use": "@vercel/node", "config": { "maxDuration": 30 } }],
   "routes": [{ "src": "/(.*)", "dest": "app.js" }]
 }
